@@ -6,11 +6,7 @@ __pycache__/
 .pytest_cache/
 output/
 gateway/output/
+id_ed25519*
+*.pem
+*.key
 *.log
-.DS_Store
-id_ed25519*
-*.pem
-*.key
-id_ed25519*
-*.pem
-*.key
