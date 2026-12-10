@@ -1,0 +1,10 @@
+venv/
+zig/.zig-cache/
+zig/zig-out/
+__pycache__/
+*.pyc
+.pytest_cache/
+output/
+gateway/output/
+*.log
+.DS_Store
