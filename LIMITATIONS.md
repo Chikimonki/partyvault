@@ -375,72 +375,14 @@ Crash — runtime bug in the built binary.
 
 ---
 
-## L-014: delta flags legitimate version upgrades as CRITICAL supply-chain changes
+## Cross-project limitations
 
-**Observed:** 2026-12-10
+The bundled `gullwing` wrapper inherits Gullwing's own limitations.
+For supply-chain delta and SBOM findings, see
+[Gullwing's LIMITATIONS.md](../moabi/src/LIMITATIONS.md), specifically
+L-013 (delta false positive on version upgrades) and L-014 (SBOM
+symlink returns zero components).
 
-Comparing Zig 0.13.0 (`/opt/zig-0.13/zig`) against Zig 0.14.1
-(`/usr/lib/zig0.14/bin/zig`) — two official releases of the same
-tool — `gullwing delta` returns:
-
-    [VERDICT]  SUPPLY CHAIN CHANGE — CRITICAL
-    Weight: 8.5  |  Changes: 5  |  Critical: 1
-
-The changes detected are real (ELF type EXEC→DYN, memory regions
-9→14, executable regions 2→3) and are consistent with a normal
-version build. The verdict is wrong.
-
-**Root cause:** delta weights every detected change as risk and
-has no concept of "expected version difference." In particular:
-
-- ML class change `DLLs → Scripts` carries weight 3.0 — the highest
-  single signal in the table. Both labels are out-of-distribution
-  artifacts (see L-002 in the Gullwing limitations; both binaries
-  are Zig compilers, neither is a DLL or a Script). Delta treats
-  the difference between two wrong labels as critical evidence.
-- This contradicts `converge()`, which weights uncorroborated ML
-  at 0 (informational only). The two subsystems treat the same
-  layer oppositely.
-
-**Impact:** A compliance officer running delta between vendor
-versions v1.0 and v1.1 gets "CRITICAL SUPPLY CHAIN CHANGE". They
-either escalate a false alarm or stop using the tool.
-
-**Proposed fix:** introduce a third verdict tier —
-IDENTICAL / DIFFERENT_VERSION / SUSPICIOUS_CHANGE. Weight ML
-changes at 0, consistent with convergence. Reserve CRITICAL for
-changes not explained by a version bump (e.g. altered DT_NEEDED
-on a same-size binary, new network syscalls in a previously
-air-gapped tool).
-
-**Status:** Open (false positive on known-good input).
-
----
-
-## L-015: SBOM scanner returns zero components for symlink paths
-
-**Observed:** 2026-12-10
-
-`gullwing sbom /opt/zig-0.13/zig` → 1 component (real file).
-`gullwing sbom /usr/bin/zig` → 0 components (symlink to
-`../lib/zig0.14/bin/zig`).
-
-**Root cause:** `moabi-sbom.lua` invokes
-`find <path> -maxdepth 1 -type f`. `find` does not follow
-symlinks by default, and `-type f` is false for a symlink. A
-symlink target is never examined.
-
-**Impact:** Single-file SBOM requests on symlinks silently
-produce empty output. Many `/usr/bin` entries are symlinks.
-Directory scans (e.g. `gullwing sbom /usr/bin`) find real files
-and are unaffected, so the bug is only visible on single-symlink
-invocations.
-
-**Proposed fix:** resolve symlinks before scanning
-(`realpath <path>`), or add `-L` to the `find` invocation for
-single-file targets.
-
-**Status:** Open.
 ---
 
 ## 7. Validated behaviours
