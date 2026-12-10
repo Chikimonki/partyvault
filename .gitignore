@@ -8,3 +8,6 @@ output/
 gateway/output/
 *.log
 .DS_Store
+id_ed25519*
+*.pem
+*.key
