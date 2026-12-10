@@ -1,9 +1,9 @@
 <div align="center" style="background:#0B1220; padding:28px; border-radius:16px; border:1px solid #1E3A5F">
 
 # 🔐 PartyVault — Cryptographic Party Identity Service
-**Version 9.0 · Production-honest · MIT · Liverpool**
+**Version 8.1 · Production-honest · MIT · Liverpool**
 
-<span style="color:#00E676">**19 PASS / 0 FAIL — archive-ready verification suite**</span>
+<span style="color:#00E676">**21 PASS / 0 FAIL — archive-ready verification suite**</span>
 
 [![MIT](https://img.shields.io/badge/license-MIT-00E676?style=for-the-badge)](LICENSE)
 [![Tests](https://img.shields.io/badge/tests-21_PASS_0_FAIL-00C853?style=for-the-badge)](#-verification)
@@ -66,7 +66,7 @@
 
 ---
 
-## ✅ Verification — <span style="color:#00E676">19 PASS / 0 FAIL</span>
+## ✅ Verification — <span style="color:#00E676">21 PASS / 0 FAIL</span>
 
 | Category | Count |
 |----------|-------|
