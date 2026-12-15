@@ -188,7 +188,7 @@ chmod +x setup.sh run_demo.sh
 
 | Item | Status |
 |------|--------|
-| Key persistence | Fresh keypair per run — need persistent keystore |
+| Key persistence | Fresh keypair per run — need persistent keystore → Key persistence | **Persistent** — SEED + PUBLIC in output/keypair.txt (0600), reloaded on next run |
 | ML training set | Small label set — decision-support only |
 | Sign/verify round-trip | Wired, tamper detection PASS |
 | Field escaping | Pipe/newline escaping in progress |

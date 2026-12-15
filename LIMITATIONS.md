@@ -17,94 +17,144 @@ names a reproducible observation, not a guess. Where a claim has not
 been independently verified, it says so.
 
 ---
+## L-0XX: ml_trust_score is a weighted rule engine, not a trained model
+
+**Observed:** 2026-12-11
+
+`lua/ml_trust_score.lua` implements a hand-weighted feature scorer:
+`lei_valid=25`, `country_risk=20`, `entity_type=15`, etc. The
+`learn()` function adjusts **one** parameter (`historical_penalty`)
+via gradient descent. Feature weights are not learned.
+
+**Impact:** The README's "ML trust scoring learns from labelled
+examples" overstates the scope. This is calibrated rule-based
+scoring, not a trained model. It is deterministic and useful; it is
+not ML in the sense a compliance reviewer would expect.
+
+**Proposed fix:** describe it as "adaptive rule-based scoring
+calibrated from labelled examples." If real ML is wanted, that's a
+separate project (feature learning, held-out validation, model
+persistence).
+
+**Status:** Open (documentation precision).
+
+---
+
+## L-0XX: Fleet verification uses random number generator, not verification
+
+**Observed:** 2026-12-10
+
+`lua/fleet.lua` `verify_party(party_name, party_lei)`:
+
+    verified = math.random() > 0.1
+
+Every call returns a random verified/unverified result at 90%
+probability. `party_name` and `party_lei` are not used anywhere in
+the function.
+
+**Impact:** This is the core verification function of a tool whose
+README describes "distributed verification across institutions."
+It does not verify anything. An auditor reading `lua/fleet.lua` will
+find this in minutes. This is the single most damaging finding in
+the repository — worse than the eIDAS stub, because verification
+is the primary function, not a new feature.
+
+**Fix (2026-12-10).** Replaced `math.random() > 0.1` with a
+deterministic check: LEI format validity (via `gleif_lookup.validate_format`)
+AND node status == "ACTIVE". Result now includes a `reason` field
+explaining why a party verified or not. Same input → same output.
+Verified by running twice and asserting identical results.
+
+**Status:** Fixed 2026-12-10 (needs commit and verification table).
+
+---
+
 
 ## 1. Cryptographic identity
 
-### L-001: GLEIF lookup is a stub — returns hardcoded ACTIVE for any input
+## L-001: GLEIF lookup is a stub — FIXED
 
-**Observed:** 2026-12-10
+**Originally observed:** 2026-12-10
 
-`api/gleif_lookup.lua` `lookup(lei)` returns
-`{status="ACTIVE", legal_name="Example Entity"}` for any input when
-`enabled=true`. No HTTP request is made. The `base_url`
-(`https://api.gleif.org/api/v1/lei-records/`) is defined but never
-used. A nonexistent LEI, a malformed string, and `nil` all return
-`ACTIVE`.
+`api/gleif_lookup.lua` returned `{status="ACTIVE", legal_name="Example Entity"}`
+for any input. No HTTP request was made. A nonexistent LEI, a
+malformed string, and `nil` all returned `ACTIVE`.
 
-Offline mode (the default) correctly returns
-`{status="OFFLINE", note="Air-gapped mode"}`.
+**Fix (2026-12-10).** Two changes:
 
-**Impact:** Online-mode LEI validation does not validate. The
-README's LEI claim implies GLEIF verification; the code does not
-perform it. Offline mode is honest; online mode is not.
+1. **Offline mode performs real ISO 17442 validation** — mod-97-10
+   checksum over the 20-character LEI. Wrong length, invalid
+   characters, and checksum failures rejected. Air-gapped safe.
+2. **Online mode makes a real HTTP GET** via `curl`, parses the JSON
+   response, returns the real legal name and registration status.
+   Network failure returns `NOT_FOUND` or `ERROR`, never `ACTIVE`.
 
-**Proposed fix:** implement the HTTP GET against the GLEIF API,
-parse `data.attributes`, return `status="NOT_FOUND"` for 404,
-`status="ERROR"` for network failure. Until then, describe online
-mode as "stub" in the README.
+**Verification (2026-12-10).**
 
-**Status:** Open (critical for compliance use).
+| Input | Mode | Result |
+| :--- | :--- | :--- |
+| `5299000J2N45DDNE4Y28` | offline | `OFFLINE`, format valid |
+| `12345` | offline | `OFFLINE`, format invalid (length 5) |
+| `5299000J2N45DDNE4Y29` | offline | format invalid (checksum) |
+| `5299000J2N45DDNE4Y28` | online | real legal name: Herausgebergemeinschaft Wertpapier-Mitteilungen Keppler, Lehmann GmbH & Co. KG |
+| `00000000000000000000` | online | `INVALID_FORMAT` (checksum) |
 
----
-
-### L-002: eIDAS credential signing is a stub
-
-**Observed:** 2026-12-10
-
-`api/eidas_credentials.lua`:
-
-- `signature = "eidas_signature_" .. party_data.lei` — string
-  concatenation, not a cryptographic signature. Anyone can forge it.
-- `local expires = os.time() >= os.time()` — always true. The
-  expiry check compares the current time to itself; expired
-  credentials always pass.
-- `eidas_compliant = true` — hardcoded. No eIDAS conformance
-  verification is performed.
-
-`api/eidas_production.lua` exists and contains a `verify_chain`
-function; its content has not been reviewed here. If it implements
-real signing and verification, the stub is demo-only and this entry
-should be updated to say so. If it does not, eIDAS is a label rather
-than a feature.
-
-**Impact:** Credentials issued via `eidas_credentials.lua` are not
-cryptographically verifiable and do not attest eIDAS compliance.
-They are demo artifacts.
-
-**Proposed fix:** review `eidas_production.lua`; if it is the real
-path, wire it in and mark the stub as demo-only. If not, remove
-"eIDAS" from the compliance claim until real signing exists.
-
-**Status:** Open (critical for regulatory claim).
+**Status:** Fixed and verified 2026-12-10.
 
 ---
 
-### L-003: Ed25519 signature verification — needs confirmation
+## L-002: eIDAS is a demo stub, not an implementation
 
 **Observed:** 2026-12-10
 
-`zig/src/main.zig` line 213 creates an Ed25519 keypair
-(`std.crypto.sign.Ed25519.KeyPair.create`), and line 23 defines an
-`attestation_signature` field. Signing is implemented.
+Neither `api/eidas_credentials.lua` nor `api/eidas_production.lua`
+performs cryptographic signing or verification.
 
-A search of `zig/src/main.zig` for `Ed25519.verify` or `verify(`
-returned no output. **No Ed25519 signature verification function was
-found in the Zig crypto module.** The Lua-level `verify_*` functions
-(`EIDASCredentials.verify_credential`, `Fleet.verify_party`,
-`rule_engine.verify_across_fleet`, `RestAPI.routes["/verify"]`)
-perform lookup and party checks, not cryptographic signature
-verification. `EIDASProduction.verify_chain` has not been read.
+- `eidas_credentials.lua` sets `signature = "eidas_signature_" .. lei`
+  (string concatenation) and `eidas_compliant = true` (hardcoded).
+- `eidas_production.lua` creates a table with `level = "QUALIFIED"`,
+  `qc_statements = true`, `trust_anchor = "EU_TRUSTED_LIST"` — all
+  hardcoded strings. `verify_chain` returns `valid = true` for any
+  certificate present in the in-memory table. No call to
+  `Ed25519.sign` exists in either file.
 
-**Impact:** A signature that cannot be verified is half a
-cryptographic system. If `eidas_production.lua` performs real
-verification, this is a documentation gap. If it does not, the
-Ed25519 attestation is write-only.
+**Impact:** PartyVault cannot issue or verify real eIDAS credentials.
+The eIDAS claim in the README is aspirational.
 
-**Proposed fix:** read `api/eidas_production.lua` and
-`zig/src/main.zig` in full. If no verify path exists, implement one
-and add a round-trip test (`sign → corrupt → verify should fail`).
+**Proposed fix:** remove "eIDAS" from compliance claims in the README
+and mark these files as demo stubs. A real implementation is a
+separate project (qualified electronic signatures over the Zig
+Ed25519 path, EU trust list ingestion, certificate chain validation)
+and should not be claimed until it exists.
 
-**Status:** Open (needs confirmation by reading the production file).
+**Status:** Open — scope must be reduced to match reality.
+
+---
+
+## L-003: Ed25519 signature verification — FIXED (2026-12-14)
+
+~~The Zig binary generates an Ed25519 keypair but no `Ed25519.sign`
+or `Ed25519.verify` call exists.~~
+
+**Fixed:**
+- `zig/src/main.zig` — `keygen` persists SEED + PUBLIC to `output/keypair.txt`
+  (0600); `sign` and `verify` subcommands use `std.crypto.sign.Ed25519`.
+- `lua/eidas_credentials.lua` — Lua binding via `io.popen` to
+  `partyvault-crypto sign|verify`. Exposes `sign`, `verify`,
+  `sign_party`, `public_key`.
+- `lua/fleet.lua` — `Fleet.attest_party` / `Fleet.verify_attestation`
+  sign the fleet-level conclusion (`FLEET_ATTEST|v=1|lei=...|name=...|verified_by=...|ts=...`).
+- Tests: `tests/test_attestation.lua` (module roundtrip) and
+  `tests/test_fleet_attestation.lua` (fleet-level) both PASS — roundtrip,
+  tamper rejection, determinism.
+
+**Remaining caveat:** this is standard RFC 8032 Ed25519, NOT an
+eIDAS *qualified* signature. A qualified signature would require a
+QTSP. PartyVault produces verifiable attestation that anyone with
+the public key can check — that is what DORA Article 28 evidence
+generation needs.
+
+**Status:** Open.
 
 ---
 
@@ -375,6 +425,25 @@ Crash — runtime bug in the built binary.
 
 ---
 
+## L-014: Fleet verification uses random number generator, not verification
+
+**Observed:** 2026-12-10
+
+`lua/fleet.lua` `verify_party(party_name, party_lei)`:
+
+    verified = math.random() > 0.1
+
+Every call returned a random verified/unverified result at 90%
+probability. `party_name` and `party_lei` were not used. This was
+the core verification function of a compliance tool.
+
+**Fix (2026-12-10).** Replaced with deterministic check: LEI format
+validity (via `gleif_lookup.validate_format`) AND node status ==
+"ACTIVE". Result includes a `reason` field explaining why a party
+verified or not. Same input → same output.
+
+**Status:** Fixed 2026-12-10. Verified by running the same input
+twice and asserting identical results.
 ## Cross-project limitations
 
 The bundled `gullwing` wrapper inherits Gullwing's own limitations.
@@ -384,6 +453,24 @@ L-013 (delta false positive on version upgrades) and L-014 (SBOM
 symlink returns zero components).
 
 ---
+
+## L-015: REST /party/:id returns hardcoded trust_score = 100
+
+**Observed:** 2026-12-10
+
+`api/rest_api.lua` route `/party/:id` returns
+`trust_score = 100` for any ID. No database lookup, no verification.
+`/verify` was fixed on the same date (see L-016); `/party/:id`
+remains hardcoded.
+
+**Impact:** An API consumer requesting a specific party gets
+`trust_score = 100` regardless of whether the party exists or is
+compliant.
+
+**Proposed fix:** wire to the party store (SQLite/PostgreSQL) or
+return `NOT_FOUND` when the party is absent.
+
+**Status:** Open.
 
 ## 7. Validated behaviours
 
@@ -398,7 +485,8 @@ on 2026-12-10. They are listed here so that an auditor can see what is
 | Fleet registration with real LEIs | Test 3 registers Clearstream, Euroclear, BNY Mellon, Deutsche Bank, Goldman Sachs; `Fleet.status()` returns 5 nodes |
 | Air-gapped default | `api/gleif_lookup.lua` line 5 — `enabled = false` |
 | Pipeline architecture | Directory structure: `perl/` → `zig/` → `lua/` → `julia/` |
-| Keystore persistence | Claimed by commit `54d3b10`; independent verification pending (run the crypto binary twice, compare keypair) |
+| Keystore persistence | **Verified** — same key on second `keygen`; SEED + PUBLIC stored in output/keypair.txt (0600) |
+
 
 Each of these is either source-verified or test-verified. None is
 inferred.

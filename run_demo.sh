@@ -97,7 +97,7 @@ echo ""
 echo -e "${YELLOW}Generating attestation keypair...${NC}"
 chmod +x ./zig/zig-out/bin/partyvault-crypto 2>/dev/null || true
 if [ -x ./zig/zig-out/bin/partyvault-crypto ]; then
-    ./zig/zig-out/bin/partyvault-crypto keygen | tee ./output/keypair.txt
+    ./zig/zig-out/bin/partyvault-crypto keygen | tee ./output/keypair_display.txt
     echo "secret=REDACTED"
     echo ""
     # Process party records through crypto core
