@@ -33,10 +33,12 @@ end
 function MultiTenant.list_tenants()
     local result = {}
     for tenant_id, tenant in pairs(MultiTenant.tenants) do
+        local count = 0
+        for _ in pairs(tenant.parties) do count = count + 1 end
         table.insert(result, {
             tenant_id = tenant_id,
             name = tenant.name,
-            party_count = #tenant.parties,
+            party_count = count
         })
     end
     return result

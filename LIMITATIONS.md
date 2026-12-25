@@ -172,17 +172,15 @@ if the ID exists — no silent overwrite. Verified: registering "A" and "B" on
 
 ## 4. Scope and composition
 
-### L-008: Python scope is one project file — OPEN (documentation)
+## L-008: Python scope — no Python in project code
 
-**Observed:** 2026-12-10
+**Updated 2026-12-25:** the one Python file (`consumer.py`) was an orphaned
+example — it imports `redis`, which was never installed, and no other part
+of the stack touches Redis. Removed. The architecture is Lua + Zig + Perl
++ Julia only.
 
-A count of `.py` files in the clone returns 608, but 607 are inside `venv/`. The project's own Python code is `consumer.py` (one file, 1,194 bytes). The architecture is Lua + Zig + Perl + Julia, with a Python consumer example.
+**Status:** Resolved 2026-12-25.
 
-**Impact:** The README's stack description should not imply a Python codebase. "Lua + Zig + Perl + Julia, with a Python consumer example" is accurate.
-
-**Proposed fix:** adjust the README stack line.
-
-**Status:** Open (documentation, not code).
 
 ---
 
@@ -310,6 +308,22 @@ REST `/verify` (the corresponding HTTP route) was fixed in the same session.
 **Proposed fix:** describe it as "adaptive rule-based scoring calibrated from labelled examples." If real ML is wanted, that's a separate project (feature learning, held-out validation, model persistence).
 
 **Status:** Open (documentation precision).
+
+---
+
+## L-017: Dependabot alerts — 72 (2 critical) via system pip-freeze
+
+**Observed:** 2026-12-25 — 72 vulnerabilities from `requirements.txt`.
+
+**Diagnosis:** `requirements.txt` was a full system `pip freeze`
+(ubuntu-pro-client, python-apt, Twisted, tornado, …) — not the project's
+dependencies. The one Python file (`consumer.py`) imported `redis`, which
+was never installed; it was an orphaned sketch.
+
+**Fix (2026-12-25):** `consumer.py` and `requirements.txt` removed. No
+Python in project code. Dependabot has nothing to scan.
+
+**Status:** Resolved 2026-12-25.
 
 ---
 
