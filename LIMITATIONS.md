@@ -161,9 +161,12 @@ Output: `collision survived`.
 
 **Impact:** In a multi-tenant compliance system, one institution's data can overwrite another's via a tenant_id collision. The `isolate()` function then writes parties into whichever tenant holds the ID last.
 
-**Proposed fix:** return `{error="tenant_id already registered"}` before the assignment when `MultiTenant.tenants[tenant_id]` exists.
+**Fix (2026-12-25):** `register_tenant` returns `{error="tenant_id already registered"}`
+if the ID exists — no silent overwrite. Verified: registering "A" and "B" on
+"t1" → second returns the error; `tenants["t1"].name == "A"` (first survives).
 
-**Status:** Open.
+**Status:** Resolved 2026-12-25.
+
 
 ---
 

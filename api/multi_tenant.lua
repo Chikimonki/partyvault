@@ -6,6 +6,12 @@ local MultiTenant = {
 }
 
 function MultiTenant.register_tenant(name, tenant_id)
+    -- L-007: reject a duplicate tenant_id — silent overwrite would clobber
+    -- another institution's data
+    if MultiTenant.tenants[tenant_id] then
+        return { error = "tenant_id already registered" }
+    end
+
     MultiTenant.tenants[tenant_id] = {
         name = name,
         parties = {},
@@ -16,13 +22,12 @@ function MultiTenant.register_tenant(name, tenant_id)
 end
 
 function MultiTenant.isolate(tenant_id, party_data)
-    -- Ensure party data is isolated to the tenant
     if not MultiTenant.tenants[tenant_id] then
-        return {error = "Unknown tenant"}
+        return { error = "Unknown tenant" }
     end
-    
+
     MultiTenant.tenants[tenant_id].parties[party_data.id] = party_data
-    return {status = "ISOLATED", tenant = tenant_id}
+    return { status = "ISOLATED", tenant = tenant_id }
 end
 
 function MultiTenant.list_tenants()
