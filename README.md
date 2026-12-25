@@ -98,6 +98,7 @@
 | Cryptographic identity | Zig | BLAKE3 fingerprinting, Ed25519 attestation, zero-GC | <span style="color:#F7A41D">Zig</span> |
 | Regulatory classification | LuaJIT | Hot-swappable KYC rules, ML trust scores | <span style="color:#2C75FF">LuaJIT</span> |
 | Quality analytics | Julia | Statistical profiling, anomaly detection | <span style="color:#7B1FA2">Julia</span> |
+# Python consumer example — install: python3 -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt
 
 ---
 

@@ -167,6 +167,9 @@ if the ID exists — no silent overwrite. Verified: registering "A" and "B" on
 
 **Status:** Resolved 2026-12-25.
 
+**Bonus fix (L-007b):** `list_tenants()` used `#tenant.parties` on a hash
+table (returns 0). Replaced with `pairs()` count. Verified: 2 parties
+isolated → `party_count == 2`.
 
 ---
 
