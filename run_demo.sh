@@ -12,7 +12,6 @@ echo "║                                                              ║"
 echo "╚══════════════════════════════════════════════════════════════╝"
 echo ""
 
-# Colors
 GREEN='\033[0;32m'
 YELLOW='\033[1;33m'
 CYAN='\033[0;36m'
@@ -25,18 +24,25 @@ cd "$SCRIPT_DIR"
 
 mkdir -p output
 
-# =====================================================# Phase 1: Build Zig Crypto Core
-# =====================================================echo -e "${CYAN}━━━ Phase 0: Building Zig Cryptographic Core ━━━${NC}"
+# =====================================================
+# Phase 0: Build Zig Crypto Core
+# =====================================================
+echo -e "${CYAN}━━━ Phase 0: Building Zig Cryptographic Core ━━━${NC}"
 echo ""
 
-cd zig
-if zig build 2>&1; then
-    echo -e "${GREEN}✓ Zig crypto core built successfully${NC}"
+if command -v zig &>/dev/null; then
+    cd zig
+    if zig build 2>&1; then
+        echo -e "${GREEN}✓ Zig crypto core built successfully${NC}"
+    else
+        echo -e "${RED}✗ Zig build failed — using fallback (hash-only mode)${NC}"
+    fi
+    cd "$SCRIPT_DIR"
 else
-    echo -e "${RED}✗ Zig build failed — using fallback (hash-only mode)${NC}"
+    echo -e "${RED}✗ Zig not available — using fallback (hash-only mode)${NC}"
 fi
-cd "$SCRIPT_DIR"
 echo ""
+
 # Find the Zig binary wherever it lives
 ZIG_BIN=""
 if command -v partyvault-crypto &>/dev/null; then
@@ -47,29 +53,18 @@ elif [ -f ./zig/zig-out/bin/partyvault-crypto ]; then
     ZIG_BIN="./zig/zig-out/bin/partyvault-crypto"
 fi
 
-# =====================================================# Phase 0: Build Zig if needed (skip if binary exists)
-# =====================================================if [ -z "$ZIG_BIN" ]; then
-    echo -e "${CYAN}━━━ Phase 0: Building Zig Cryptographic Core ━━━${NC}"
-    echo ""
-    if command -v zig &>/dev/null; then
-        cd zig
-        if zig build 2>&1; then
-            echo -e "${GREEN}✓ Zig crypto core built successfully${NC}"
-            ZIG_BIN="./zig/zig-out/bin/partyvault-crypto"
-        else
-            echo -e "${RED}✗ Zig build failed — using fallback${NC}"
-        fi
-        cd "$SCRIPT_DIR"
-    else
-        echo -e "${RED}✗ Zig not available — using fallback${NC}"
-    fi
-    echo ""
-    echo -e "${CYAN}━━━ Phase 0: Zig Cryptographic Core ━━━${NC}"
+echo -e "${CYAN}━━━ Phase 0: Zig Cryptographic Core ━━━${NC}"
+if [ -n "$ZIG_BIN" ]; then
     echo -e "${GREEN}✓ Pre-compiled binary found: $ZIG_BIN${NC}"
-    echo ""
+else
+    echo -e "${RED}✗ Pre-compiled binary not found — fallback mode${NC}"
+fi
+echo ""
 
-# =====================================================# Phase 1: Perl Data Ingestion
-# =====================================================echo -e "${CYAN}━━━ Phase 1: Data Ingestion & Cleansing (Perl) ━━━${NC}"
+# =====================================================
+# Phase 1: Perl Data Ingestion
+# =====================================================
+echo -e "${CYAN}━━━ Phase 1: Data Ingestion & Cleansing (Perl) ━━━${NC}"
 echo ""
 
 perl perl/ingest_pipeline.pl \
@@ -82,25 +77,24 @@ echo ""
 echo -e "${GREEN}✓ Ingestion complete${NC}"
 echo ""
 
-# Display ingestion report
 if [ -f ./output/ingestion_report.txt ]; then
     echo -e "${YELLOW}--- Ingestion Report ---${NC}"
     cat ./output/ingestion_report.txt
     echo ""
 fi
 
-# =====================================================# Phase 2: Zig Cryptographic Fingerprinting
-# =====================================================echo -e "${CYAN}━━━ Phase 2: Cryptographic Identity (Zig) ━━━${NC}"
+# =====================================================
+# Phase 2: Zig Cryptographic Fingerprinting
+# =====================================================
+echo -e "${CYAN}━━━ Phase 2: Cryptographic Identity (Zig) ━━━${NC}"
 echo ""
 
-# Generate a service keypair
 echo -e "${YELLOW}Generating attestation keypair...${NC}"
 chmod +x ./zig/zig-out/bin/partyvault-crypto 2>/dev/null || true
 if [ -x ./zig/zig-out/bin/partyvault-crypto ]; then
     ./zig/zig-out/bin/partyvault-crypto keygen | tee ./output/keypair_display.txt
     echo "secret=REDACTED"
     echo ""
-    # Process party records through crypto core
     echo -e "${YELLOW}Fingerprinting party records...${NC}"
     cat ./output/cleansed_parties.csv | \
         ./zig/zig-out/bin/partyvault-crypto process | \
@@ -121,9 +115,9 @@ fi
 echo ""
 echo -e "${GREEN}✓ Cryptographic fingerprinting complete${NC}"
 
-# Julia analytics step (if Julia available)
+# Julia analytics step (optional — guarded)
 if command -v julia &>/dev/null; then
-    echo -e "${CYAN}━━━ Phase 3: Julia Quality Analytics ━━━${NC}"
+    echo -e "${CYAN}━━━ Julia Quality Analytics ━━━${NC}"
     julia julia/analytics.jl ./output/fingerprinted_parties.txt ./output/quality_report.json
     echo -e "${GREEN}✓ Julia analytics complete${NC}"
 else
@@ -131,8 +125,10 @@ else
 fi
 echo ""
 
-# =====================================================# Phase 3: LuaJIT Business Rule Engine
-# =====================================================echo -e "${CYAN}━━━ Phase 3: Regulatory Classification (LuaJIT) ━━━${NC}"
+# =====================================================
+# Phase 3: LuaJIT Business Rule Engine
+# =====================================================
+echo -e "${CYAN}━━━ Phase 3: Regulatory Classification (LuaJIT) ━━━${NC}"
 echo ""
 
 cat ./output/fingerprinted_parties.txt | \
@@ -143,20 +139,27 @@ echo ""
 echo -e "${GREEN}✓ Regulatory classification complete${NC}"
 echo ""
 
-# =====================================================# Phase 4: Julia Data Quality Analytics
-# =====================================================echo -e "${CYAN}━━━ Phase 4: Data Quality Analytics (Julia) ━━━${NC}"
+# =====================================================
+# Phase 4: Julia Data Quality Analytics (optional — guarded)
+# =====================================================
+echo -e "${CYAN}━━━ Phase 4: Data Quality Analytics (Julia) ━━━${NC}"
 echo ""
 
-julia julia/quality_analytics.jl \
-    ./output/cleansed_parties.csv \
-    ./output/classified_parties.txt
-
+if command -v julia &>/dev/null; then
+    julia julia/quality_analytics.jl \
+        ./output/cleansed_parties.csv \
+        ./output/classified_parties.txt
+    echo ""
+    echo -e "${GREEN}✓ Quality analytics complete${NC}"
+else
+    echo -e "${YELLOW}Julia not available — skipping quality analytics${NC}"
+fi
 echo ""
-echo -e "${GREEN}✓ Quality analytics complete${NC}"
-echo ""
 
-# =====================================================# Summary
-# =====================================================echo -e "${BOLD}${CYAN}━━━ Pipeline Complete ━━━${NC}"
+# =====================================================
+# Summary
+# =====================================================
+echo -e "${BOLD}${CYAN}━━━ Pipeline Complete ━━━${NC}"
 echo ""
 echo -e "${BOLD}Output Files:${NC}"
 echo "  📄 output/cleansed_parties.csv       — Cleansed & normalized party data (Perl)"
@@ -174,11 +177,9 @@ echo ""
 echo -e "${GREEN}${BOLD}Each language doing what it does best. That's the point.${NC}"
 echo ""
 
-# =====================================================# Quick Stats
-# =====================================================if [ -f ./output/quality_report.json ]; then
-    echo -e "${YELLOW}--- Quick Stats from Quality Report ---${NC}"
-    # Use Julia or Perl to extract key stats
+# =====================================================
 # Quick Stats
+# =====================================================
 if [ -f ./output/quality_report.json ]; then
     echo -e "${YELLOW}--- Quick Stats from Quality Report ---${NC}"
     perl -MJSON -e '
@@ -191,5 +192,4 @@ if [ -f ./output/quality_report.json ]; then
         printf "  High Issues:      %d\n", $json->{anomalies}{by_severity}{HIGH} // 0;
     ' < ./output/quality_report.json 2>/dev/null || echo "  (install JSON perl module for stats)"
     echo ""
-fi
 fi
